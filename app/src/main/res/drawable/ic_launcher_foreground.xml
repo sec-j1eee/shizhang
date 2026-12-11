@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  小账本。
+  自适应图标画布 108×108，中间 66×66 是安全区（圆形裁剪也保得住），
+  主体控制在大约 23~83 之间。
+
+  为什么要画两层：只画一层纸片，缩到 48dp 会读成「一张带书签的纸」。
+  后面垫一层深一点的封底、错开 6px，才有「一本有厚度的本子」的感觉。
+
+  配色沿用界面：米白纸 + 深褐墨线 + 琥珀书签。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 封底：往右下错开，露出的一条边就是「厚度」 -->
+    <path
+        android:fillColor="#BFB098"
+        android:pathData="M38,28 h36 a7,7 0 0 1 7,7 v40 a7,7 0 0 1 -7,7 h-36 a7,7 0 0 1 -7,-7 v-40 a7,7 0 0 1 7,-7 z" />
+
+    <!-- 封面（米白） -->
+    <path
+        android:fillColor="#EFE6D8"
+        android:pathData="M30,24 h36 a7,7 0 0 1 7,7 v40 a7,7 0 0 1 -7,7 h-36 a7,7 0 0 1 -7,-7 v-40 a7,7 0 0 1 7,-7 z" />
+
+    <!-- 书脊：左侧一条更深的带子 -->
+    <path
+        android:fillColor="#D2C4AB"
+        android:pathData="M26,31 a7,7 0 0 1 7,-7 h1 v54 h-1 a7,7 0 0 1 -7,-7 z" />
+
+    <!-- 三行账目，最后一行短一截，像真的写过字 -->
+    <path
+        android:fillColor="#A08D74"
+        android:pathData="M42,42 h24 v3.2 h-24 z" />
+    <path
+        android:fillColor="#A08D74"
+        android:pathData="M42,52 h24 v3.2 h-24 z" />
+    <path
+        android:fillColor="#A08D74"
+        android:pathData="M42,62 h14 v3.2 h-14 z" />
+
+    <!-- 琥珀色书签，尾部有个 V 形缺口 -->
+    <path
+        android:fillColor="#C08A3E"
+        android:pathData="M58,24 h8 v19 l-4,-4.2 l-4,4.2 z" />
+</vector>

@@ -1,0 +1,29 @@
+# 本地环境（绝对路径，因人而异）
+local.properties
+
+# Gradle / Kotlin / IDE
+.gradle/
+.kotlin/
+build/
+app/build/
+.idea/
+*.iml
+captures/
+.cxx/
+externalNativeBuild/
+
+# 构建产物与归档包
+dist/
+*.apk
+*.aab
+
+# 个人数据：数据库里是真实账目，绝不能提交
+backups/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# 系统
+.DS_Store
+Thumbs.db

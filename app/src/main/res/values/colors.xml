@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      图标底色 = App 暗色主题的 background（近黑的暖色），跟「拾记」的图标同一套逻辑：
+      图标和界面打开后是同一层感觉，不会一个冷一个暖。
+    -->
+    <color name="ic_launcher_background">#1A1815</color>
+</resources>
