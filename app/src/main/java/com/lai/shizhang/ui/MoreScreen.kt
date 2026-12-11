@@ -105,6 +105,9 @@ fun MoreScreen(
     onAddCategory: (name: String, bucket: String, keywords: String) -> String?,
     onDeleteCategory: (name: String) -> Unit,
     onCategoryUsage: (name: String) -> Int,
+    onCheckUpdate: () -> Unit,
+    autoCheckUpdate: Boolean,
+    onAutoCheckUpdateChange: (Boolean) -> Unit,
     onImport: () -> Unit,
     onImportText: () -> Unit,
     onExport: () -> Unit,
@@ -166,7 +169,11 @@ fun MoreScreen(
         }
 
         MorePage.ABOUT -> SubPage(MorePage.ABOUT, onBack = { page = MorePage.ROOT }) {
-            AboutPage()
+            AboutPage(
+                onCheckUpdate = onCheckUpdate,
+                autoCheck = autoCheckUpdate,
+                onAutoCheckChange = onAutoCheckUpdateChange
+            )
         }
     }
 }
@@ -1028,7 +1035,11 @@ private fun DataPage(
 // ---------------------------------------------------------------- 关于
 
 @Composable
-private fun AboutPage() {
+private fun AboutPage(
+    onCheckUpdate: () -> Unit,
+    autoCheck: Boolean,
+    onAutoCheckChange: (Boolean) -> Unit
+) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1043,12 +1054,64 @@ private fun AboutPage() {
                     lineHeight = 20.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable(onClick = onCheckUpdate)
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            "检查更新",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Hint("更新来自 GitHub Releases：查到新版会在应用内提示并下载，不需要重装。")
+            }
+        }
+
+        item {
+            PaperCard {
+                SectionLabel("更新")
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "启动时自动检查更新",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            if (autoCheck) "打开 App 时静默查一次，有新版会弹窗问你"
+                            else "不自动查，只有你点「检查更新」时才查",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = autoCheck, onCheckedChange = onAutoCheckChange)
+                }
+                Spacer(Modifier.height(10.dp))
+                Hint("无论开关如何，更新都不会自动安装——必须你在弹窗里点「下载并安装」。")
             }
         }
 

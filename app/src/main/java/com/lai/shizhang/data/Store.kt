@@ -152,6 +152,21 @@ object Store {
         prefs.edit().remove("chatHistory").apply()
     }
 
+    // ------------------------------------------------------------ 应用内更新
+
+    /** 用户点过「稍后」的版本，同一个版本不再弹 */
+    fun skippedVersion(): String = prefs.getString("skippedVersion", "") ?: ""
+
+    fun setSkippedVersion(version: String) {
+        prefs.edit().putString("skippedVersion", version).apply()
+    }
+
+    fun autoCheckUpdates(): Boolean = prefs.getBoolean("autoCheckUpdates", true)
+
+    fun setAutoCheckUpdates(value: Boolean) {
+        prefs.edit().putBoolean("autoCheckUpdates", value).apply()
+    }
+
     /** 老数据没有 provider 字段时按 baseUrl 反查，避免升级后选项空着 */
     fun effectiveProviderId(): String {
         val saved = aiProvider()

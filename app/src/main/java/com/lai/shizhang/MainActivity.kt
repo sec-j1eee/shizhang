@@ -1,7 +1,10 @@
 package com.lai.shizhang
 
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -46,6 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import com.lai.shizhang.core.UpdateChecker
+import com.lai.shizhang.ui.UpdateDialog
+import com.lai.shizhang.ui.UpdateUi
 import com.lai.shizhang.core.AiClient
 import com.lai.shizhang.core.AiProviders
 import com.lai.shizhang.core.BillParser
@@ -81,6 +88,7 @@ class MainActivity : ComponentActivity() {
         val startTab = intent?.getStringExtra("tab")?.lowercase()
         val startMorePage = intent?.getStringExtra("morePage")
         val startAddEntry = intent?.getBooleanExtra("addEntry", false) == true
+        val startAutoUpdate = intent?.getBooleanExtra("autoUpdate", false) == true
 
         // 只在 debug 包里认这几个开关，避免正式版被外部数据塞满
         // 截图用：先清空再灌示例，拍完把数据库还原即可
@@ -101,6 +109,33 @@ class MainActivity : ComponentActivity() {
                     dailyCap = 0.0
                 )
             )
+        }
+        // 测速探针：在真机上量各下载源的速度（不下载整个包）
+        if (BuildConfig.DEBUG && intent?.hasExtra("probeUrl") == true) {
+            val url = intent.getStringExtra("probeUrl") ?: ""
+            Thread {
+                UpdateChecker.sources(url).forEach { s ->
+                    val bps = UpdateChecker.probe(s.url)
+                    android.util.Log.i(
+                        "SHIZHANG_TEST",
+                        "probe ${s.label}: ${if (bps > 0) "${bps / 1024} KB/s" else "失败"}"
+                    )
+                }
+                val (best, speed) = UpdateChecker.pickFastest(url)
+                android.util.Log.i("SHIZHANG_TEST", "选中 ${best.label}  ${speed / 1024} KB/s")
+            }.start()
+        }
+        // 更新探针：只查不发，验证 GitHub API 解析和版本比较
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("checkUpdate", false) == true) {
+            Thread {
+                val info = runCatching { UpdateChecker.fetchLatest() }.getOrNull()
+                android.util.Log.i(
+                    "SHIZHANG_TEST",
+                    "update latest=${info?.tag} size=${info?.sizeBytes} " +
+                        "apk=${info?.apkName} newer=${info?.let { UpdateChecker.isNewer(it.version, BuildConfig.VERSION_NAME) }} " +
+                        "current=${BuildConfig.VERSION_NAME}"
+                )
+            }.start()
         }
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("selfTest", false) == true) {
             Thread { com.lai.shizhang.core.SelfTest.run() }.start()
@@ -138,7 +173,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AppRoot(startTab, startMorePage, startAddEntry)
+                    AppRoot(startTab, startMorePage, startAddEntry, startAutoUpdate)
                 }
             }
         }
@@ -154,7 +189,8 @@ private enum class Tab(val label: String) {
 private fun AppRoot(
     startTab: String? = null,
     startMorePage: String? = null,
-    startAddEntry: Boolean = false
+    startAddEntry: Boolean = false,
+    startAutoUpdate: Boolean = false
 ) {    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -281,6 +317,78 @@ private fun AppRoot(
 
     var showPasteDialog by remember { mutableStateOf(false) }
     var showAddEntry by remember { mutableStateOf(startAddEntry) }
+
+    // ---------------------------------------------------------- 应用内更新
+    var updateUi by remember { mutableStateOf<UpdateUi?>(null) }
+    var lastUpdateInfo by remember { mutableStateOf<UpdateChecker.UpdateInfo?>(null) }
+
+    fun doCheck(silent: Boolean) {
+        scope.launch {
+            val info = withContext(Dispatchers.IO) { UpdateChecker.fetchLatest() }
+            val current = BuildConfig.VERSION_NAME
+            when {
+                info == null -> if (!silent) snackbar.showSnackbar("检查失败：连不上更新服务器")
+                UpdateChecker.isNewer(info.version, current) -> {
+                    // 自动检查时，用户对同一版本点过「稍后」就不再打扰
+                    if (!silent || Store.skippedVersion() != info.tag) {
+                        lastUpdateInfo = info
+                        updateUi = UpdateUi.Available(info, current)
+                    }
+                }
+                else -> if (!silent) snackbar.showSnackbar("已是最新版本 v$current")
+            }
+        }
+    }
+
+    fun startDownload(info: UpdateChecker.UpdateInfo) {
+        lastUpdateInfo = info
+        updateUi = UpdateUi.Downloading(info, 0, info.sizeBytes)
+        scope.launch {
+            val apk = java.io.File(context.cacheDir, "update.apk")
+            apk.delete()
+            val ok = withContext(Dispatchers.IO) {
+                UpdateChecker.downloadWithFallback(
+                    apkUrl = info.apkUrl,
+                    dest = apk,
+                    expectedSize = info.sizeBytes,
+                    onSource = { src ->
+                        updateUi = UpdateUi.Downloading(info, 0, info.sizeBytes, src.label)
+                    }
+                ) { got, total ->
+                    // 快照写是线程安全的，直接在下载线程里推进度
+                    updateUi = UpdateUi.Downloading(
+                        info, got,
+                        if (total > 0) total else info.sizeBytes,
+                        (updateUi as? UpdateUi.Downloading)?.source ?: ""
+                    )
+                }
+            }
+            if (!ok || !apk.exists()) {
+                updateUi = UpdateUi.Failed("下载失败，检查一下网络再试。")
+                return@launch
+            }
+            val launched = installApk(context, apk)
+            updateUi = null
+            if (!launched) {
+                snackbar.showSnackbar("请先允许「安装未知应用」，再点一次更新")
+            }
+        }
+    }
+
+    // 启动时静默查一次
+    LaunchedEffect(Unit) {
+        if (Store.autoCheckUpdates()) doCheck(silent = true)
+    }
+
+    // 调试用：自动走完「查→下→装」，方便在没有触控权限的环境里验证链路
+    LaunchedEffect(Unit) {
+        if (BuildConfig.DEBUG && startAutoUpdate) {
+            val info = withContext(Dispatchers.IO) { UpdateChecker.fetchLatest() }
+            if (info != null && UpdateChecker.isNewer(info.version, BuildConfig.VERSION_NAME)) {
+                startDownload(info)
+            }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -542,6 +650,15 @@ private fun AppRoot(
                         scope.launch { snackbar.showSnackbar("已删除「$name」") }
                     },
                     onCategoryUsage = { name -> Store.countByCategory(name) },
+                    onCheckUpdate = { doCheck(silent = false) },
+                    autoCheckUpdate = Store.autoCheckUpdates(),
+                    onAutoCheckUpdateChange = { on ->
+                        Store.setAutoCheckUpdates(on)
+                        version++
+                        scope.launch {
+                            snackbar.showSnackbar(if (on) "启动时会自动检查更新" else "已关闭自动检查，需要手动点「检查更新」")
+                        }
+                    },
                     onExport = { exportCsv.launch("拾账-${view.month}.csv") },
                     onClear = {
                         Store.clearAll()
@@ -553,6 +670,24 @@ private fun AppRoot(
                 )
             }
         }
+    }
+
+    val currentUpdate = updateUi
+    if (currentUpdate != null) {
+        UpdateDialog(
+            state = currentUpdate,
+            onDismiss = {
+                // 记住「这个版本我暂时不要」，下次启动不再弹
+                (currentUpdate as? UpdateUi.Available)?.let { Store.setSkippedVersion(it.info.tag) }
+                updateUi = null
+            },
+            onDownload = {
+                lastUpdateInfo?.let { startDownload(it) }
+            },
+            onRetry = {
+                lastUpdateInfo?.let { startDownload(it) }
+            }
+        )
     }
 
     if (showAddEntry) {
@@ -774,6 +909,38 @@ private fun esc(s: String): String {
     return if (needsQuote) "\"$body\"" else body
 }
 
-/** 这句话像不像在记账：带数字，或者发了图 */
+/** 一句话：这句话像不像在记账：带数字，或者发了图 */
 private fun looksLikeTxn(text: String, hasImages: Boolean): Boolean =
     hasImages || text.any { it.isDigit() }
+
+/**
+ * 拉起系统安装器，返回是否真的启动了。
+ *
+ * 两个前提：
+ * 1. 用户得给这个 App 开「安装未知应用」权限（侧载应用的宿命）
+ * 2. 新包和已装包签名一致才能覆盖；换签名就只能先卸载
+ *
+ * 没权限时不弹提示，直接跳到授权页——用户在那里点一下、返回再点更新即可。
+ */
+private fun installApk(context: Context, apk: java.io.File): Boolean {
+    if (!context.packageManager.canRequestPackageInstalls()) {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+        return false
+    }
+    return runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+    }.getOrDefault(false)
+}

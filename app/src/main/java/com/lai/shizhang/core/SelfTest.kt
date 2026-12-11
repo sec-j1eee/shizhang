@@ -45,6 +45,7 @@ object SelfTest {
         testCsvParser()
         testXlsxParser()
         testAiProviders()
+        testUpdateCompare()
         testMultimodalPayload()
 
         Log.i(TAG, "======== 通过 $pass · 失败 $fail ========")
@@ -141,6 +142,19 @@ object SelfTest {
             }
         }
         Log.i(TAG, "======== AI 探针结束：$withRecords/${turns.size} 轮产出了记录 ========")
+    }
+
+    // ------------------------------------------------------------ 版本比较
+
+    private fun testUpdateCompare() {
+        check("0.6.0 比 0.5.0 新", UpdateChecker.isNewer("0.6.0", "0.5.0"))
+        check("v 前缀被忽略", UpdateChecker.isNewer("v0.5.1", "0.5.0"))
+        check("同版本不算更新", !UpdateChecker.isNewer("0.6.0", "0.6.0"))
+        check("旧版本不算更新", !UpdateChecker.isNewer("0.5.0", "0.6.0"))
+        // 字符串比较会把 "0.10.0" 判成小于 "0.9.0"，必须按数字段比
+        check("0.10.0 比 0.9.0 新", UpdateChecker.isNewer("0.10.0", "0.9.0"))
+        check("1.0 补零后比 0.9.9 新", UpdateChecker.isNewer("1.0", "0.9.9"))
+        check("带后缀也能比", UpdateChecker.isNewer("0.6.0-debug", "0.5.9"))
     }
 
     private fun testMultimodalPayload() {
