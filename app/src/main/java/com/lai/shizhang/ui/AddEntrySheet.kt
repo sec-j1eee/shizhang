@@ -164,7 +164,7 @@ fun AddEntrySheet(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
-                placeholder = { Text("例如 湖南大学食堂", fontSize = 13.sp) },
+                placeholder = { Text("例如 楼下便利店", fontSize = 13.sp) },
                 textStyle = MaterialTheme.typography.bodyMedium
             )
 

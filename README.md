@@ -6,13 +6,13 @@
 Kotlin + Jetpack Compose，数据全部存在本机，不联网（除了你自己配置的 AI 接口）。
 
 <p>
-<img src="screenshots/12-today-final.png" width="24%" />
-<img src="screenshots/09-ledger.png" width="24%" />
-<img src="screenshots/34-categories.png" width="24%" />
-<img src="screenshots/22-more-ai.png" width="24%" />
+<img src="screenshots/today.png" width="24%" />
+<img src="screenshots/ledger.png" width="24%" />
+<img src="screenshots/categories.png" width="24%" />
+<img src="screenshots/ai-settings.png" width="24%" />
 </p>
 
-> 截图来自作者自己的真机使用（深色主题）。数字和商户都是真实的日常开销。
+> 截图为深色主题，数据来自内置示例（不是真实账目）。
 
 ---
 
@@ -48,8 +48,7 @@ Kotlin + Jetpack Compose，数据全部存在本机，不联网（除了你自�
 AI 会抽错、账单只能按月导，临时开销（现金、别人代付）得能自己敲进去。
 
 <p>
-<img src="screenshots/32-add-entry-fab.png" width="46%" />
-<img src="screenshots/33-add-entry-sheet.png" width="46%" />
+<img src="screenshots/add-entry.png" width="46%" />
 </p>
 
 ---
@@ -160,6 +159,8 @@ App 不会自己定时去问、也不会监听通知后偷偷记账。
 ```
 
 一级页每项都能看到当前状态（比如「月预算 ¥3,800 · 结余进娱乐池」），不用点进去猜。
+
+![我的](screenshots/more.png)
 二级页按返回键回上一层，不会直接退出 App。
 
 ---
@@ -205,7 +206,7 @@ App 不会自己定时去问、也不会监听通知后偷偷记账。
 选择器按池子分组，每组带颜色点和说明（「从今天的额度里扣」/「从攒下的娱乐金里扣」），
 选之前就知道它会吃掉哪个额度。
 
-![分类选择器](screenshots/35-add-entry-grouped.png)
+![分类选择器](screenshots/add-entry.png)
 
 ---
 

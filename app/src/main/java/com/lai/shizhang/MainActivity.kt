@@ -82,9 +82,25 @@ class MainActivity : ComponentActivity() {
         val startMorePage = intent?.getStringExtra("morePage")
         val startAddEntry = intent?.getBooleanExtra("addEntry", false) == true
 
-        // 只在 debug 包里认这两个开关，避免正式版被外部数据塞满
+        // 只在 debug 包里认这几个开关，避免正式版被外部数据塞满
+        // 截图用：先清空再灌示例，拍完把数据库还原即可
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("wipeData", false) == true) {
+            Store.clearAll()
+        }
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("seedDemo", false) == true) {
             if (Store.totalCount() == 0) Store.insertTxns(Demo.build())
+            // 示例流水是按月预算 ¥3800 造的。沿用用户自己的预算（比如 2000）会算成
+            // 天天超支、娱乐池巨额透支，演示截图完全没法看。所以给演示配一套参数。
+            Store.saveConfig(
+                Store.config().copy(
+                    monthlyBudget = 3800.0,
+                    rolloverMode = "envelope",
+                    rolloverRate = 1.0,
+                    funCap = 3000.0,
+                    funStart = 0.0,
+                    dailyCap = 0.0
+                )
+            )
         }
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("selfTest", false) == true) {
             Thread { com.lai.shizhang.core.SelfTest.run() }.start()
