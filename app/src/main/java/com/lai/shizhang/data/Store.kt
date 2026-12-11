@@ -167,6 +167,16 @@ object Store {
         prefs.edit().putBoolean("autoCheckUpdates", value).apply()
     }
 
+    /**
+     * 自建更新源（server/ 里的 Cloudflare Worker）。
+     * 留空就用 GitHub Releases。
+     */
+    fun updateSourceUrl(): String = prefs.getString("updateSourceUrl", "") ?: ""
+
+    fun setUpdateSourceUrl(url: String) {
+        prefs.edit().putString("updateSourceUrl", url.trim()).apply()
+    }
+
     /** 老数据没有 provider 字段时按 baseUrl 反查，避免升级后选项空着 */
     fun effectiveProviderId(): String {
         val saved = aiProvider()

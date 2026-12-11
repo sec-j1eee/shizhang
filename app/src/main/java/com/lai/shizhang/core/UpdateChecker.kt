@@ -77,6 +77,46 @@ object UpdateChecker {
         }.getOrNull()
     }
 
+    /**
+     * 从自建更新源（server/ 里的那个 Worker）读清单。
+     *
+     * 清单格式：
+     * { "version":"0.6.4","tag":"v0.6.4","notes":"...","publishedAt":"...",
+     *   "apk":{ "name":"...","size":123,"sha256":"...","url":"https://.../download/..." } }
+     *
+     * 比 GitHub 那条路更适合国内：下载走 R2 边缘节点，清单只有几百字节。
+     */
+    fun fetchFromManifest(baseUrl: String): UpdateInfo? {
+        val base = baseUrl.trim().trimEnd('/')
+        if (base.isEmpty()) return null
+        val body = runCatching { get("$base/latest.json") }.getOrNull() ?: return null
+        return runCatching {
+            val root = JSONObject(body)
+            val version = normalize(root.optString("version", root.optString("tag", "")))
+            if (version.isEmpty()) return null
+            val apk = root.optJSONObject("apk") ?: return null
+            val url = apk.optString("url", "")
+            if (url.isEmpty()) return null
+            UpdateInfo(
+                tag = root.optString("tag", "v$version").ifBlank { "v$version" },
+                version = version,
+                notes = root.optString("notes", "").trim(),
+                apkUrl = url,
+                apkName = apk.optString("name", ""),
+                sizeBytes = apk.optLong("size", 0),
+                publishedAt = root.optString("publishedAt", "")
+            )
+        }.getOrNull()
+    }
+
+    /** 统一入口：配了自建源就优先用它，失败再回落到 GitHub Releases */
+    fun fetchLatestSmart(customBaseUrl: String): UpdateInfo? {
+        if (customBaseUrl.isNotBlank()) {
+            fetchFromManifest(customBaseUrl)?.let { return it }
+        }
+        return fetchLatest()
+    }
+
     /** "v0.5.0" -> "0.5.0" */
     fun normalize(tag: String): String =
         tag.trim().removePrefix("v").removePrefix("V")
@@ -105,12 +145,17 @@ object UpdateChecker {
     /** 下载源。国内直连 GitHub 慢，也准备了两个反代。 */
     data class Source(val label: String, val url: String)
 
-    fun sources(apkUrl: String): List<Source> = listOf(
-        Source("GitHub 直连", apkUrl),
-        // 反代只是把 GitHub 下载地址套一层，URL 直接拼在后面
-        Source("国内镜像 1", "https://gh-proxy.com/$apkUrl"),
-        Source("国内镜像 2", "https://ghfast.top/$apkUrl")
-    )
+    fun sources(apkUrl: String): List<Source> {
+        // 只有 GitHub 的地址才谈得上「套反代」。
+        // 自建源（Cloudflare Worker）本身就是边缘分发，套一层只会更慢甚至 404。
+        val isGitHub = apkUrl.contains("github.com") || apkUrl.contains("githubusercontent.com")
+        if (!isGitHub) return listOf(Source("自建源", apkUrl))
+        return listOf(
+            Source("GitHub 直连", apkUrl),
+            Source("国内镜像 1", "https://gh-proxy.com/$apkUrl"),
+            Source("国内镜像 2", "https://ghfast.top/$apkUrl")
+        )
+    }
 
     /**
      * 测一个源的速度（字节/秒）。0 表示连不上或超时。

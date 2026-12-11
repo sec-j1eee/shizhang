@@ -108,6 +108,8 @@ fun MoreScreen(
     onCheckUpdate: () -> Unit,
     autoCheckUpdate: Boolean,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
+    updateSourceUrl: String,
+    onUpdateSourceChange: (String) -> Unit,
     onImport: () -> Unit,
     onImportText: () -> Unit,
     onExport: () -> Unit,
@@ -172,7 +174,9 @@ fun MoreScreen(
             AboutPage(
                 onCheckUpdate = onCheckUpdate,
                 autoCheck = autoCheckUpdate,
-                onAutoCheckChange = onAutoCheckUpdateChange
+                onAutoCheckChange = onAutoCheckUpdateChange,
+                sourceUrl = updateSourceUrl,
+                onSourceChange = onUpdateSourceChange
             )
         }
     }
@@ -1038,7 +1042,9 @@ private fun DataPage(
 private fun AboutPage(
     onCheckUpdate: () -> Unit,
     autoCheck: Boolean,
-    onAutoCheckChange: (Boolean) -> Unit
+    onAutoCheckChange: (Boolean) -> Unit,
+    sourceUrl: String,
+    onSourceChange: (String) -> Unit
 ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
@@ -1112,6 +1118,31 @@ private fun AboutPage(
                 }
                 Spacer(Modifier.height(10.dp))
                 Hint("无论开关如何，更新都不会自动安装——必须你在弹窗里点「下载并安装」。")
+
+                Spacer(Modifier.height(14.dp))
+                DividerLine()
+                Spacer(Modifier.height(12.dp))
+
+                var src by remember(sourceUrl) { mutableStateOf(sourceUrl) }
+                FieldLabel("自建更新源（可选）")
+                OutlinedTextField(
+                    value = src,
+                    onValueChange = { src = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    placeholder = { Text("https://shizhang-updates.xxx.workers.dev", fontSize = 12.5.sp) },
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton("保存更新源", Modifier.weight(1f)) { onSourceChange(src) }
+                    SecondaryButton("用 GitHub", Modifier.weight(1f)) {
+                        src = ""
+                        onSourceChange("")
+                    }
+                }
+                Hint("填了就先从你自己的 Cloudflare 分发读清单（快、稳定）；拉不到会自动回落到 GitHub。留空 = 只用 GitHub。")
             }
         }
 

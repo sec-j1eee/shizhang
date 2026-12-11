@@ -110,6 +110,11 @@ class MainActivity : ComponentActivity() {
                 )
             )
         }
+        // 调试用：临时指定更新源（比如本地 wrangler dev 的 http://127.0.0.1:8787）
+        if (BuildConfig.DEBUG && intent?.hasExtra("updateSource") == true) {
+            Store.setUpdateSourceUrl(intent.getStringExtra("updateSource") ?: "")
+        }
+
         // 测速探针：在真机上量各下载源的速度（不下载整个包）
         if (BuildConfig.DEBUG && intent?.hasExtra("probeUrl") == true) {
             val url = intent.getStringExtra("probeUrl") ?: ""
@@ -128,10 +133,11 @@ class MainActivity : ComponentActivity() {
         // 更新探针：只查不发，验证 GitHub API 解析和版本比较
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("checkUpdate", false) == true) {
             Thread {
-                val info = runCatching { UpdateChecker.fetchLatest() }.getOrNull()
+                val src = Store.updateSourceUrl()
+                val info = runCatching { UpdateChecker.fetchLatestSmart(src) }.getOrNull()
                 android.util.Log.i(
                     "SHIZHANG_TEST",
-                    "update latest=${info?.tag} size=${info?.sizeBytes} " +
+                    "update source=${src.ifBlank { "GitHub" }} latest=${info?.tag} size=${info?.sizeBytes} " +
                         "apk=${info?.apkName} newer=${info?.let { UpdateChecker.isNewer(it.version, BuildConfig.VERSION_NAME) }} " +
                         "current=${BuildConfig.VERSION_NAME}"
                 )
@@ -324,7 +330,8 @@ private fun AppRoot(
 
     fun doCheck(silent: Boolean) {
         scope.launch {
-            val info = withContext(Dispatchers.IO) { UpdateChecker.fetchLatest() }
+            val custom = Store.updateSourceUrl()
+            val info = withContext(Dispatchers.IO) { UpdateChecker.fetchLatestSmart(custom) }
             val current = BuildConfig.VERSION_NAME
             when {
                 info == null -> if (!silent) snackbar.showSnackbar("检查失败：连不上更新服务器")
@@ -383,7 +390,9 @@ private fun AppRoot(
     // 调试用：自动走完「查→下→装」，方便在没有触控权限的环境里验证链路
     LaunchedEffect(Unit) {
         if (BuildConfig.DEBUG && startAutoUpdate) {
-            val info = withContext(Dispatchers.IO) { UpdateChecker.fetchLatest() }
+            val info = withContext(Dispatchers.IO) {
+                UpdateChecker.fetchLatestSmart(Store.updateSourceUrl())
+            }
             if (info != null && UpdateChecker.isNewer(info.version, BuildConfig.VERSION_NAME)) {
                 startDownload(info)
             }
@@ -657,6 +666,17 @@ private fun AppRoot(
                         version++
                         scope.launch {
                             snackbar.showSnackbar(if (on) "启动时会自动检查更新" else "已关闭自动检查，需要手动点「检查更新」")
+                        }
+                    },
+                    updateSourceUrl = Store.updateSourceUrl(),
+                    onUpdateSourceChange = { url ->
+                        Store.setUpdateSourceUrl(url)
+                        version++
+                        scope.launch {
+                            snackbar.showSnackbar(
+                                if (url.isBlank()) "已改用 GitHub Releases 作为更新源"
+                                else "更新源已设为 $url"
+                            )
                         }
                     },
                     onExport = { exportCsv.launch("拾账-${view.month}.csv") },

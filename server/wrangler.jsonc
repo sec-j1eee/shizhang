@@ -1,0 +1,17 @@
+{
+  // 更新分发 Worker：把 APK 放 R2，用这个 Worker 对外提供
+  //   GET /latest.json          → App 检查更新用的清单
+  //   GET /download/<file>      → 下载 APK（支持 Range）
+  //   GET /                     → 一个简单的下载页
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "shizhang-updates",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+
+  // 存储桶名要和下面 publish 脚本里的一致
+  "r2_buckets": [
+    { "binding": "APK_BUCKET", "bucket_name": "shizhang-releases" }
+  ],
+
+  "observability": { "enabled": true }
+}
