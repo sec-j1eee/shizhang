@@ -48,6 +48,9 @@ android {
             )
             // 有密钥就签，没有就出未签名包（别人 clone 下来就是这种情况）
             if (hasSigningKey) signingConfig = signingConfigs.getByName("release")
+            // 默认不可调试。仅当显式 -PdebuggableRelease=true 时才打开，
+            // 用途：从调试包迁移数据时，需要用 run-as 往正式包的私有目录里写文件。
+            isDebuggable = project.findProperty("debuggableRelease") == "true"
         }
         debug {
             applicationIdSuffix = ".debug"
