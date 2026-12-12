@@ -276,9 +276,37 @@ App 只认「最新且未标为 prerelease」的那个 release，所以草稿和
 
 或者直接双击 `build.bat`。
 
-产物：`app/build/outputs/apk/debug/app-debug.apk`
+产物：`app/build/outputs/apk/debug/app-debug.apk`（包名带 `.debug` 后缀，体积大一些）
 
 首次运行会下载 Gradle 发行版（wrapper 里配的是腾讯云镜像，国内比较快）和依赖。
+
+### 出正式包
+
+```bash
+./gradlew assembleRelease
+```
+
+产物：`app/build/outputs/apk/release/app-release.apk`（约 10 MB，包名 `com.lai.shizhang`）
+
+**签名密钥不在仓库里**。Gradle 会去读 `../shizhang-signing/keystore.properties`：
+
+```properties
+storeFile=shizhang-release.keystore
+storePassword=******
+keyAlias=shizhang
+keyPassword=******
+```
+
+没有这个目录也能编译，只是打出来的是**未签名**的 release 包（装不上，需要自己 `apksigner` 签一下）。
+
+自己维护时生成一套：
+
+```bash
+keytool -genkeypair -v -keystore shizhang-release.keystore -alias shizhang \
+  -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=YourName, O=You, C=CN"
+```
+
+> 密钥丢了 = 以后无法给已安装的用户发更新（系统会拒绝签名不一致的包），**务必备份**。
 
 ### Android Studio
 
@@ -310,21 +338,24 @@ kotlin.compiler.execution.strategy=in-process
 放它的原因：默认的 `~/.android/debug.keystore` 在受限环境里不可写；
 放进仓库还能保证不同机器打出来的包签名一致，可以直接覆盖安装。
 
-**正式发布请换成你自己的密钥**，不要用这个。
+**正式包用的是另一套密钥**（`../shizhang-signing/`，不在仓库里），见上面「出正式包」。
+两者互不相干：调试密钥泄露不影响正式包的安全性。
 
 ---
 
 ## 安装
 
-把 `app-debug.apk` 传到手机，点开安装（需要允许「安装未知来源应用」）。
+从 [Releases](https://github.com/sec-j1eee/shizhang/releases/latest) 下最新的
+`shizhang-x.y.z.apk`，传到手机点开安装（需要允许「安装未知来源应用」）。
 
 或者手机连上电脑后：
 
 ```bash
-adb install -r app-debug.apk
+adb install -r shizhang-1.0.0.apk
 ```
 
-> 包名是 `com.lai.shizhang.debug`，和将来的正式版可以共存。
+> 正式包名 `com.lai.shizhang`；调试包是 `com.lai.shizhang.debug`，两者可以共存但**数据不互通**。
+> 想从调试版搬到正式版：调试版「我的 → 数据 → 导出 CSV」，再在正式版里导入同一份文件。
 
 ---
 

@@ -1,3 +1,14 @@
+import java.util.Properties
+
+// 正式签名的密钥**故意放在仓库外面**（../shizhang-signing/）。
+// 安卓靠签名判断"是不是同一个 App 的升级"，密钥泄露 = 别人能做出被系统当成合法更新的包。
+// 没有这个目录也能编译，只是 release 包不会被签名。
+val signingPropsFile = rootProject.file("../shizhang-signing/keystore.properties")
+val hasSigningKey = signingPropsFile.exists()
+val signingProps = Properties().apply {
+    if (hasSigningKey) signingPropsFile.inputStream().use { load(it) }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,8 +23,20 @@ android {
         applicationId = "com.lai.shizhang"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.7.0"
+        versionCode = 100
+        versionName = "1.0.0"
+    }
+
+    // 正式签名（密钥在仓库外）。必须先声明，buildTypes 里才能引用。
+    signingConfigs {
+        create("release") {
+            if (hasSigningKey) {
+                storeFile = rootProject.file("../shizhang-signing/" + signingProps.getProperty("storeFile"))
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -23,6 +46,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // 有密钥就签，没有就出未签名包（别人 clone 下来就是这种情况）
+            if (hasSigningKey) signingConfig = signingConfigs.getByName("release")
         }
         debug {
             applicationIdSuffix = ".debug"
